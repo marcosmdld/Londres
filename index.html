@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Londres">
+<meta name="theme-color" content="#0b1220">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Londres 21–23 dic</title>
+<style>
+:root{
+  --bg:#0b1220; --card:#141d2f; --card2:#1b2740; --line:#26344f;
+  --tx:#eef2f8; --mut:#9aa7bd; --red:#e0393e; --blue:#3b82f6; --gold:#f5c451; --green:#34c77b;
+  --d1:#e0393e; --d2:#3b82f6; --d3:#f5c451;
+  --safe-t:env(safe-area-inset-top); --safe-b:env(safe-area-inset-bottom);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+body{padding-top:var(--safe-t);padding-bottom:calc(74px + var(--safe-b))}
+header{position:sticky;top:0;z-index:5;background:rgba(11,18,32,.88);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:10px 18px 10px;border-bottom:1px solid var(--line)}
+header h1{margin:0;font-size:22px;letter-spacing:-.3px}
+header .sub{color:var(--mut);font-size:13px}
+main{padding:14px 14px 30px;max-width:720px;margin:0 auto}
+.view{display:none}.view.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 12px}
+.card h2{margin:0 0 6px;font-size:18px}
+.card h3{margin:0 0 4px;font-size:16px}
+.mut{color:var(--mut)} .small{font-size:13px}
+.big{font-size:30px;font-weight:700;letter-spacing:-.5px}
+.row{display:flex;gap:10px;align-items:center}
+.grow{flex:1;min-width:0}
+.pill{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--card2);color:var(--mut);margin-right:4px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:12px;padding:11px 14px;font:600 15px -apple-system,system-ui;background:var(--card2);color:var(--tx);text-decoration:none;cursor:pointer}
+.btn.pri{background:var(--red);color:#fff}.btn.blue{background:var(--blue);color:#fff}
+.btn.full{width:100%}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.btns .btn{flex:1}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;background:rgba(15,22,38,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding-bottom:var(--safe-b)}
+nav.tabs button{flex:1;background:none;border:0;color:var(--mut);padding:8px 0 7px;font:500 11px -apple-system,system-ui;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav.tabs button span{font-size:22px;line-height:1.1}
+nav.tabs button.on{color:var(--tx)}
+.daytabs{display:flex;gap:6px;margin-bottom:12px;overflow-x:auto}
+.daytabs button{flex:1;border:1px solid var(--line);background:var(--card);color:var(--mut);border-radius:12px;padding:9px 6px;font:600 14px -apple-system,system-ui;white-space:nowrap}
+.daytabs button.on{color:#fff;border-color:transparent}
+.tl{position:relative;margin-left:8px;padding-left:20px;border-left:2px solid var(--line)}
+.it{position:relative;margin-bottom:12px}
+.it .dot{position:absolute;left:-29px;top:16px;width:16px;height:16px;border-radius:50%;border:3px solid var(--bg);background:var(--mut)}
+.it .card{margin:0;cursor:pointer}
+.it.done .card{opacity:.55}
+.it.done .t::after{content:" ✓";color:var(--green)}
+.it.skip .card{opacity:.4}
+.it.now .card{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.it .hr{font-weight:700;font-variant-numeric:tabular-nums;color:var(--gold);font-size:14px}
+.it .t{font-weight:650;font-size:16px}
+.it .ruta{font-size:13px;color:var(--mut);margin-top:4px}
+.tag{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;padding:2px 7px;border-radius:6px;margin-left:6px}
+.tag.comida{background:#3a2a10;color:var(--gold)}.tag.log{background:#1f2c45;color:#8fb4ff}.tag.opt{background:#2b2b2b;color:#bbb}.tag.skip{background:#3b1a1c;color:#ff8f93}
+/* hoja de detalle */
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.55);display:none}
+.sheet.on{display:block}
+.sheet .pane{position:absolute;left:0;right:0;bottom:0;top:calc(var(--safe-t) + 40px);background:var(--bg);border-radius:18px 18px 0 0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:8px 18px calc(30px + var(--safe-b))}
+.sheet .grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:4px auto 10px}
+.sheet .close{position:sticky;top:0;float:right;background:var(--card2);border:0;color:var(--tx);border-radius:50%;width:34px;height:34px;font-size:18px}
+.tour{font-size:17px;line-height:1.6}
+.tour p{margin:0 0 14px}
+.tour b{color:#fff}
+.info{background:var(--card2);border-radius:12px;padding:10px 12px;font-size:14px;margin:10px 0}
+/* gastos */
+.bar{height:10px;border-radius:6px;background:var(--card2);overflow:hidden}
+.bar > i{display:block;height:100%;background:var(--green)}
+.bar.warn > i{background:var(--gold)}.bar.over > i{background:var(--red)}
+input,select,textarea{width:100%;background:var(--card2);border:1px solid var(--line);border-radius:10px;color:var(--tx);padding:11px 12px;font:16px -apple-system,system-ui}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+.seg{display:flex;background:var(--card2);border-radius:10px;padding:3px}
+.seg button{flex:1;border:0;background:none;color:var(--mut);padding:8px;border-radius:8px;font:600 14px -apple-system,system-ui}
+.seg button.on{background:var(--line);color:var(--tx)}
+.exp{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.exp:last-child{border-bottom:0}
+.exp .del{background:none;border:0;color:var(--mut);font-size:18px}
+.cats{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.cats button{background:var(--card2);border:1px solid var(--line);border-radius:10px;color:var(--tx);padding:8px 2px;font-size:20px}
+.cats button small{display:block;font-size:10px;color:var(--mut)}
+.cats button.on{border-color:var(--blue);background:#17284a}
+/* mapa */
+#map{width:100%;height:auto;background:#0e1830;border-radius:16px;border:1px solid var(--line);touch-action:none}
+details{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:10px;padding:0 14px}
+details summary{padding:14px 0;font-weight:650;list-style:none;cursor:pointer}
+details summary::-webkit-details-marker{display:none}
+details summary::after{content:"›";float:right;color:var(--mut);transform:rotate(90deg)}
+details[open] summary::after{transform:rotate(-90deg)}
+details .body{padding-bottom:12px}
+.kv{padding:8px 0;border-top:1px solid var(--line)}
+.kv b{display:block}
+.chk{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.chk input{width:22px;height:22px;flex:none}
+.taxi{font-size:26px;font-weight:700;line-height:1.3;background:#fff;color:#000;border-radius:14px;padding:18px;margin:10px 0}
+.toast{position:fixed;left:50%;bottom:calc(90px + var(--safe-b));transform:translateX(-50%);background:#fff;color:#000;padding:10px 16px;border-radius:12px;font-weight:600;z-index:30;display:none}
+.offline{display:none;background:#3a2a10;color:var(--gold);font-size:12px;text-align:center;padding:3px}
+body.isoff .offline{display:block}
+</style>
+</head>
+<body>
+<div class="offline">Sin conexión · todo sigue funcionando</div>
+<header><h1 id="htitle">Londres</h1><div class="sub" id="hsub">21–23 diciembre 2026</div></header>
+<main>
+  <section class="view on" id="v-hoy"></section>
+  <section class="view" id="v-plan"></section>
+  <section class="view" id="v-mapa"></section>
+  <section class="view" id="v-gastos"></section>
+  <section class="view" id="v-mas"></section>
+</main>
+<nav class="tabs">
+  <button data-v="hoy" class="on"><span>🏠</span>Hoy</button>
+  <button data-v="plan"><span>🗓️</span>Plan</button>
+  <button data-v="mapa"><span>🗺️</span>Mapa</button>
+  <button data-v="gastos"><span>💷</span>Gastos</button>
+  <button data-v="mas"><span>☰</span>Más</button>
+</nav>
+<div class="sheet" id="sheet"><div class="pane" id="pane"></div></div>
+<div class="toast" id="toast"></div>
+
+<div id="gate" style="display:none;padding:40px 22px;max-width:460px;margin:0 auto">
+  <div style="font-size:54px">🎄</div>
+  <h2 style="font-size:26px;margin:10px 0 6px">Londres, 21–23 dic</h2>
+  <p class="mut">Escribid la contraseña del viaje. Solo hace falta la primera vez: después la app funciona sin internet.</p>
+  <input id="pw" type="password" autocomplete="current-password" placeholder="Contraseña" style="margin:10px 0">
+  <button class="btn pri full" id="pwbtn">Entrar</button>
+  <p class="small" id="pwmsg" style="color:#ff8f93"></p>
+</div>
+<script>
+// Los datos del viaje van cifrados (AES-GCM) para que la web pública no muestre nada personal.
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function decrypt(enc, pw){
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({name:"PBKDF2", salt:b64(enc.salt), iterations:enc.iter, hash:"SHA-256"}, base, {name:"AES-GCM", length:256}, false, ["decrypt"]);
+  const pt = await crypto.subtle.decrypt({name:"AES-GCM", iv:b64(enc.iv)}, key, b64(enc.ct));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+function startApp(d){
+  for(const k of ["DEFAULT_CONFIG","AEROPUERTOS","STOPS","DAYS","EXTRAS"]) window[k]=d[k];
+  document.getElementById("gate").style.display="none";
+  document.querySelector("header").style.display=""; document.querySelector("main").style.display=""; document.querySelector("nav.tabs").style.display="";
+  const s=document.createElement("script"); s.src="app.js?v="+(d.v||1); document.body.appendChild(s);
+}
+(async function boot(){
+  let cached=null; try{ cached=JSON.parse(localStorage.getItem("ldn_data")); }catch(e){}
+  const pw=localStorage.getItem("ldn_pw");
+  let enc=null; try{ enc=await (await fetch("data.enc.json",{cache:"no-cache"})).json(); }catch(e){}
+  if(enc && pw && (!cached || cached.v!==enc.v)){
+    try{ const d=await decrypt(enc,pw); localStorage.setItem("ldn_data",JSON.stringify(d)); cached=d; }catch(e){}
+  }
+  if(cached) return startApp(cached);
+  document.querySelector("header").style.display="none"; document.querySelector("main").style.display="none"; document.querySelector("nav.tabs").style.display="none";
+  document.getElementById("gate").style.display="block";
+  const go=async()=>{
+    const p=document.getElementById("pw").value.trim(); if(!enc){ document.getElementById("pwmsg").textContent="Necesitas internet la primera vez."; return; }
+    try{ const d=await decrypt(enc,p); localStorage.setItem("ldn_pw",p); localStorage.setItem("ldn_data",JSON.stringify(d)); startApp(d); }
+    catch(e){ document.getElementById("pwmsg").textContent="Contraseña incorrecta."; }
+  };
+  document.getElementById("pwbtn").onclick=go;
+  document.getElementById("pw").addEventListener("keydown",e=>{ if(e.key==="Enter") go(); });
+})();
+</script>
+</body>
+</html>
