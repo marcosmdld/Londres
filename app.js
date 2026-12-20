@@ -262,41 +262,50 @@ function taxiMode(){
    <div class="btns"><button class="btn gray" onclick="goMaps(${la},${lo},'walking')">A pie</button></div>`);
 }
 
-/* ===== MAPA (Leaflet + teselas guardadas sin conexión) ===== */
-const TILE = "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png";
-const TBOX = { n:51.540, s:51.480, w:-0.160, e:-0.020, z0:11, z1:16 };
-let map=null, layer=null, meMarker=null, watchId=null;
+/* ===== MAPA (MapLibre + OpenFreeMap, guardable sin conexión) ===== */
+const STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
+const TBOX = { n:51.540, s:51.480, w:-0.160, e:-0.020, z0:10, z1:14 };
+let map=null, markers=[], meMarker=null, watchId=null, mapReady=false;
 R.mapa = function(){
-  const saved = LS.get("tilesSaved", 0);
+  const saved = LS.get("tilesSaved2", 0);
   let h = `<div class="seg"><button class="${mapDay<0?"on":""}" onclick="mapDay=-1;drawMap(true)">Todo</button>${DAYS.map((d,i)=>`<button class="${i===mapDay?"on":""}" onclick="mapDay=${i};drawMap(true)">${DAYSHORT[i]}</button>`).join("")}</div>
   <div id="map"><div class="mapbtns"><button onclick="locate()" aria-label="Mi ubicación">${I.loc}</button><button onclick="drawMap(true)" aria-label="Ver todo">${I.fit}</button></div></div>
-  <div class="hdr">Sin conexión</div><div class="group icons"><button class="row" id="dlrow" onclick="downloadTiles()">${icon("#007AFF",I.down)}<div class="grow"><div style="color:var(--tint)">${saved?"Actualizar el mapa guardado":"Guardar el mapa para usarlo sin internet"}</div><div class="s" id="dlmsg">${saved?`Guardado: ${saved} trozos de mapa del centro y el este`:"Unos 20–30 MB. Hacedlo con wifi."}</div></div></button></div>
-  <p class="ftr">Las zonas que hayáis visto con internet también se quedan guardadas. Tocad un número para ver la parada. El punto azul es vuestra posición por GPS, que funciona sin datos.</p>`;
+  <div class="hdr">Sin conexión</div><div class="group icons"><button class="row" onclick="downloadTiles()">${icon("#007AFF",I.down)}<div class="grow"><div style="color:var(--tint)">${saved?"Actualizar el mapa guardado":"Guardar el mapa para usarlo sin internet"}</div><div class="s" id="dlmsg">${saved?`Guardado: ${saved} archivos del mapa del centro y el este`:"Unos 5–10 MB. Hacedlo con wifi."}</div></div></button></div>
+  <p class="ftr">Las zonas que veáis con internet también se quedan guardadas. Tocad un número para ver la parada. El punto azul es vuestra posición por GPS, que funciona sin datos.</p>`;
   $("#v-mapa").innerHTML = h;
-  map = L.map("map", { zoomControl:false, attributionControl:true }).setView([51.508,-0.10], 13);
-  L.tileLayer(TILE, { subdomains:"abcd", maxZoom:19, maxNativeZoom:18, crossOrigin:true, attribution:'© OpenStreetMap · © CARTO' }).addTo(map);
-  layer = L.layerGroup().addTo(map);
+  mapReady = false; markers = []; meMarker = null;
+  if(!window.maplibregl){ $("#map").insertAdjacentHTML("beforeend",'<p class="fn" style="padding:20px">No se pudo cargar el mapa.</p>'); return; }
+  map = new maplibregl.Map({ container:"map", style:STYLE_URL, center:[-0.10,51.508], zoom:12.5, attributionControl:{ compact:true }, dragRotate:false, pitchWithRotate:false });
+  map.touchZoomRotate.disableRotation();
+  map.on("load", ()=>{
+    mapReady = true;
+    map.addSource("routes", { type:"geojson", data:{ type:"FeatureCollection", features:[] } });
+    map.addLayer({ id:"routes", type:"line", source:"routes", layout:{ "line-cap":"round", "line-join":"round" }, paint:{ "line-color":["get","color"], "line-width":4, "line-opacity":.8, "line-dasharray":[0.1,2] } });
+    drawMap(true);
+  });
   drawMap(true);
-  if(meMarker) meMarker = null;
 };
 function drawMap(fit){
   if(!map) return;
   document.querySelectorAll("#v-mapa .seg button").forEach((b,i)=>b.classList.toggle("on", i===mapDay+1));
-  layer.clearLayers();
-  const days = mapDay<0 ? [0,1,2] : [mapDay]; const bounds = [];
+  markers.forEach(m=>m.remove()); markers=[];
+  const days = mapDay<0 ? [0,1,2] : [mapDay]; const pts=[]; const feats=[];
   for(const di of days){
-    const pts = dayItems(di).filter(i=>i.lat && !i.skip && i.ref!=="hotel" && i.ref!=="aeropuerto");
-    L.polyline(pts.map(p=>[p.lat,p.lon]), { color:DAYHEX[di], weight:4, opacity:.75, dashArray:"1 8", lineCap:"round" }).addTo(layer);
+    const list = dayItems(di).filter(i=>i.lat && !i.skip && i.ref!=="hotel" && i.ref!=="aeropuerto");
+    feats.push({ type:"Feature", properties:{ color:DAYHEX[di] }, geometry:{ type:"LineString", coordinates:list.map(p=>[p.lon,p.lat]) } });
     let n=0;
-    pts.forEach(p=>{ const food=p.tipo==="comida"; if(!food) n++;
-      const html = `<div class="pin ${done[p.id]?"done":""}" style="background:${food?itemColor(p):DAYHEX[di]}">${food?itemGlyph(p):n}</div>`;
-      L.marker([p.lat,p.lon], { icon:L.divIcon({ html, className:"", iconSize:[28,28], iconAnchor:[14,14] }) }).on("click",()=>openItem(di,p.id)).addTo(layer);
-      bounds.push([p.lat,p.lon]); });
+    list.forEach(p=>{ const food=p.tipo==="comida"; if(!food) n++;
+      const el=document.createElement("div"); el.className="pin"+(done[p.id]?" done":""); el.style.background = food? itemColor(p) : DAYHEX[di];
+      el.innerHTML = food? itemGlyph(p) : String(n); el.addEventListener("click", e=>{ e.stopPropagation(); openItem(di,p.id); });
+      markers.push(new maplibregl.Marker({ element:el }).setLngLat([p.lon,p.lat]).addTo(map)); pts.push([p.lon,p.lat]); });
   }
-  const hl = hotelLL();
-  L.marker(hl, { icon:L.divIcon({ html:'<div class="hotelpin">🏨</div>', className:"", iconSize:[32,32], iconAnchor:[16,16] }) }).on("click",()=>openHotel()).addTo(layer);
-  bounds.push(hl);
-  if(fit && bounds.length){ map.invalidateSize(); map.fitBounds(bounds, { padding:[30,30] }); setTimeout(()=>{ map.invalidateSize(); map.fitBounds(bounds, { padding:[30,30] }); }, 250); }
+  const hl = hotelLL(); const he=document.createElement("div"); he.className="hotelpin"; he.textContent="🏨"; he.addEventListener("click", e=>{ e.stopPropagation(); openHotel(); });
+  markers.push(new maplibregl.Marker({ element:he }).setLngLat([hl[1],hl[0]]).addTo(map)); pts.push([hl[1],hl[0]]);
+  if(mapReady && map.getSource("routes")) map.getSource("routes").setData({ type:"FeatureCollection", features:feats });
+  if(fit && pts.length){
+    const b = pts.reduce((bb,p)=>bb.extend(p), new maplibregl.LngLatBounds(pts[0],pts[0]));
+    map.resize(); map.fitBounds(b, { padding:40, duration:0, maxZoom:15 });
+  }
 }
 function locate(){
   if(!navigator.geolocation){ toast("Sin GPS disponible"); return; }
@@ -304,30 +313,42 @@ function locate(){
   if(watchId!=null) navigator.geolocation.clearWatch(watchId);
   let first = true;
   watchId = navigator.geolocation.watchPosition(p=>{
-    const ll=[p.coords.latitude,p.coords.longitude];
-    if(!meMarker || !map.hasLayer(meMarker)) meMarker = L.marker(ll,{ icon:L.divIcon({ html:'<div class="me"></div>', className:"", iconSize:[20,20], iconAnchor:[10,10] }), zIndexOffset:1000 }).addTo(map);
-    else meMarker.setLatLng(ll);
-    if(first){ map.setView(ll, Math.max(map.getZoom(),15)); first=false; }
+    const ll=[p.coords.longitude,p.coords.latitude];
+    if(!meMarker){ const el=document.createElement("div"); el.className="me"; meMarker=new maplibregl.Marker({ element:el }).setLngLat(ll).addTo(map); }
+    else meMarker.setLngLat(ll);
+    if(first){ map.easeTo({ center:ll, zoom:Math.max(map.getZoom(),15) }); first=false; }
   }, ()=>toast("No se pudo obtener la posición"), { enableHighAccuracy:true, maximumAge:10000 });
 }
-function tileList(){
-  const out=[]; const sub="abcd";
-  const t=(lat,lon,z)=>{ const n=2**z; return [Math.floor((lon+180)/360*n), Math.floor((1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*n)]; };
-  for(let z=TBOX.z0; z<=TBOX.z1; z++){ const [x0,y0]=t(TBOX.n,TBOX.w,z), [x1,y1]=t(TBOX.s,TBOX.e,z);
-    for(let x=x0;x<=x1;x++) for(let y=y0;y<=y1;y++) out.push(TILE.replace("{s}",sub[(x+y)%4]).replace("{z}",z).replace("{x}",x).replace("{y}",y)); }
-  return out;
-}
+function tileXY(lat,lon,z){ const n=2**z; return [Math.floor((lon+180)/360*n), Math.floor((1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*n)]; }
 let dlBusy=false;
 async function downloadTiles(){
   if(dlBusy) return; if(!navigator.onLine){ toast("Necesitáis internet"); return; }
-  dlBusy=true; const list=tileList(); let ok=0, i=0;
-  const cache = await caches.open("londres-tiles");
-  const msg = ()=>{ const el=$("#dlmsg"); if(el) el.textContent = `Guardando… ${ok+0} de ${list.length}`; };
-  async function worker(){ while(i<list.length){ const url=list[i++]; try{ let r = await cache.match(url); if(!r){ r = await fetch(url,{mode:"cors"}); if(r.ok) await cache.put(url, r); } ok++; }catch(e){} if(ok%10===0) msg(); } }
-  msg(); await Promise.all([worker(),worker(),worker(),worker(),worker(),worker()]);
-  LS.set("tilesSaved", ok); dlBusy=false;
-  const el=$("#dlmsg"); if(el) el.textContent = `Guardado: ${ok} trozos de mapa del centro y el este`;
-  toast(ok>=list.length*0.95? "✓ Mapa guardado sin conexión" : `Guardados ${ok} de ${list.length}. Repetid con mejor wifi.`);
+  dlBusy=true; const msg=t=>{ const el=$("#dlmsg"); if(el) el.textContent=t; };
+  try{
+    msg("Preparando…");
+    const cache = await caches.open("londres-tiles");
+    const getJSON = async u => { let r = await fetch(u); if(r.ok) await cache.put(u, r.clone()); return r.json(); };
+    const style = await getJSON(STYLE_URL);
+    const list = [];
+    for(const src of Object.values(style.sources)){
+      let tiles = src.tiles, maxz = src.maxzoom ?? 14;
+      if(src.url){ const tj = await getJSON(src.url); tiles = tj.tiles; maxz = tj.maxzoom ?? maxz; }
+      if(!tiles) continue;
+      for(let z=(src.type==="raster"?0:TBOX.z0); z<=Math.min(TBOX.z1, maxz); z++){
+        const [x0,y0]=tileXY(TBOX.n,TBOX.w,z), [x1,y1]=tileXY(TBOX.s,TBOX.e,z);
+        for(let x=x0;x<=x1;x++) for(let y=y0;y<=y1;y++) list.push(tiles[0].replace("{z}",z).replace("{x}",x).replace("{y}",y));
+      }
+    }
+    if(style.sprite){ const sp = typeof style.sprite==="string"? [style.sprite] : style.sprite.map(s=>s.url); sp.forEach(b=>["",".json",".png","@2x.json","@2x.png"].slice(1).forEach(ext=>list.push(b+ext))); }
+    const fonts = new Set(); style.layers.forEach(l=>{ const f=l.layout?.["text-font"]; if(Array.isArray(f) && typeof f[0]==="string") fonts.add(f.join(",")); });
+    fonts.forEach(f=>["0-255","256-511","8192-8447"].forEach(r=>list.push(style.glyphs.replace("{fontstack}",encodeURIComponent(f)).replace("{range}",r))));
+    let ok=0, i=0;
+    async function worker(){ while(i<list.length){ const url=list[i++]; try{ if(!(await cache.match(url))){ const r=await fetch(url); if(r.ok) await cache.put(url,r); } ok++; }catch(e){} if(ok%10===0) msg(`Guardando… ${ok} de ${list.length}`); } }
+    await Promise.all([worker(),worker(),worker(),worker(),worker(),worker()]);
+    LS.set("tilesSaved2", ok); msg(`Guardado: ${ok} archivos del mapa del centro y el este`);
+    toast(ok>=list.length*0.95? "✓ Mapa guardado sin conexión" : `Guardados ${ok} de ${list.length}. Repetid con mejor wifi.`);
+  }catch(e){ msg("No se pudo guardar. Probad otra vez con wifi."); }
+  dlBusy=false;
 }
 
 /* ===== GASTOS ===== */
