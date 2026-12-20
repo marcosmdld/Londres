@@ -237,12 +237,22 @@ function speak(ref){
   const tmp = document.createElement("div"); tmp.innerHTML = STOPS[ref].tour;
   const text = STOPS[ref].nombre + ". " + tmp.textContent.replace(/\s+/g," ");
   const chunks = text.match(/[^.!?]+[.!?]+["»”]?\s*/g) || [text];
-  const voices = speechSynthesis.getVoices(); const v = voices.find(v=>v.lang==="es-ES") || voices.find(v=>v.lang.startsWith("es"));
+  const v = pickVoice();
   speechSynthesis.cancel(); speaking = true; $("#spk").innerHTML = I.stop+" Parar";
   chunks.forEach((c,i)=>{ const u=new SpeechSynthesisUtterance(c); u.lang="es-ES"; if(v) u.voice=v;
     if(i===chunks.length-1) u.onend=()=>{ speaking=false; const b=$("#spk"); if(b) b.innerHTML=I.play+" Escuchar"; };
     speechSynthesis.speak(u); });
 }
+/* Voz: la elegida en Ajustes o la mejor instalada (Premium > Mejorada > normal, España primero) */
+function voiceScore(v){ const id=(v.voiceURI+" "+v.name).toLowerCase(); let sc=0;
+  if(v.lang==="es-ES"||v.lang==="es_ES") sc+=100; else if(v.lang.startsWith("es")) sc+=50; else return -1;
+  if(id.includes("premium")) sc+=30; else if(id.includes("enhanced")||id.includes("mejorad")) sc+=20;
+  if(id.includes("siri")) sc+=10; if(id.includes("eloquence")||id.includes("grandma")||id.includes("grandpa")||id.includes("rocko")||id.includes("shelley")||id.includes("flo")||id.includes("reed")||id.includes("sandy")) sc-=40;
+  return sc; }
+function esVoices(){ return ("speechSynthesis" in window? speechSynthesis.getVoices():[]).filter(v=>voiceScore(v)>=0).sort((a,b)=>voiceScore(b)-voiceScore(a)); }
+function pickVoice(){ const all=esVoices(); const pref=LS.get("voice",""); return all.find(v=>v.voiceURI===pref) || all[0] || null; }
+function voiceLabel(v){ const id=(v.voiceURI+" "+v.name).toLowerCase(); return v.name.replace(/\s*\(.*\)/,"")+" · "+(v.lang==="es-ES"?"España":v.lang.replace("es-",""))+(id.includes("premium")?" · Premium":(id.includes("enhanced")||id.includes("mejorad"))?" · Mejorada":""); }
+function testVoice(){ if(!("speechSynthesis" in window)) return; speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance("Bienvenidos a Londres. Esta es la voz que os contará la historia de cada parada."); const v=pickVoice(); u.lang="es-ES"; if(v) u.voice=v; speechSynthesis.speak(u); }
 function stopSpeak(){ if("speechSynthesis" in window) speechSynthesis.cancel(); speaking=false; const b=$("#spk"); if(b) b.innerHTML=I.play+" Escuchar"; }
 function taxiMode(){
   const [la,lo]=hotelLL();
@@ -392,7 +402,13 @@ R.mas = function(){
     <div class="row"><div class="grow">Presupuesto (€)</div><input id="s_pt" type="number" inputmode="decimal" style="width:90px;text-align:right;color:var(--label2)" value="${esc(CFG.presupuesto.totalEUR)}"></div>
     <div class="row"><div class="grow">1 £ en euros</div><input id="s_rt" inputmode="decimal" style="width:90px;text-align:right;color:var(--label2)" value="${esc(CFG.presupuesto.cambioEURporGBP)}"></div>
     <button class="row" onclick="saveCfg()"><div class="grow" style="color:var(--tint)">Guardar ajustes</div></button>
-    <button class="row" id="resetBtn" onclick="if(this.dataset.arm){Object.keys(localStorage).filter(k=>k.startsWith('ldn_')&&!['ldn_pw','ldn_data'].includes(k)).forEach(k=>localStorage.removeItem(k));location.reload()}else{this.dataset.arm=1;this.querySelector('div').textContent='Tocad otra vez para borrar gastos y marcas'}"><div class="grow" style="color:var(--red)">Borrar gastos y marcas</div></button></div>
+    <button class="row" id="resetBtn" onclick="if(this.dataset.arm){Object.keys(localStorage).filter(k=>k.startsWith('ldn_')&&!['ldn_pw','ldn_data'].includes(k)).forEach(k=>localStorage.removeItem(k));location.reload()}else{this.dataset.arm=1;this.querySelector('div').textContent='Tocad otra vez para borrar gastos y marcas'}"><div class="grow" style="color:var(--red)">Borrar gastos y marcas</div></button>
+  </div>
+  <div class="hdr">Voz de las explicaciones</div><div class="group">
+    <div class="row"><select id="s_voice" onchange="LS.set('voice',this.value);testVoice()" style="color:var(--label)">${(()=>{ const vs=esVoices(); const cur=pickVoice()?.voiceURI; return vs.length? vs.map(v=>`<option value="${esc(v.voiceURI)}" ${v.voiceURI===cur?"selected":""}>${esc(voiceLabel(v))}</option>`).join("") : `<option>No hay voces en español instaladas</option>`; })()}</select></div>
+    <button class="row" onclick="testVoice()"><div class="grow" style="color:var(--tint)">▶︎ Probar voz</div></button>
+</div>
+  <p class="ftr">Para una voz más natural: Ajustes del iPhone → Accesibilidad → Contenido leído → Voces → Español (España) → descargad una voz «Mejorada» o «Premium» (p. ej. Mónica o Jorge). Luego elegidla aquí. Por defecto se usa la mejor que tengáis instalada.</p>
   <p class="ftr" style="text-align:center;margin-top:24px">Hecha para el viaje del 21 al 23 de diciembre de 2026.<br>Los horarios de Navidad pueden cambiar: si algo es importante, confirmadlo en su web.</p>`;
   $("#v-mas").innerHTML = h;
 };
@@ -417,7 +433,7 @@ function openMas(k){
 /* ===== Arranque ===== */
 function netState(){ document.body.classList.toggle("isoff", !navigator.onLine); }
 addEventListener("online",netState); addEventListener("offline",netState); netState();
-if("speechSynthesis" in window) speechSynthesis.getVoices();
+if("speechSynthesis" in window){ speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged=()=>{ if(curView==="mas" && !$("#sheet").classList.contains("on")) R.mas(); }; }
 (function(){ const now=londonNow(); const di=DAYS.findIndex(d=>d.fecha===now.date); if(di>=0){ curDay=di; mapDay=di; } })();
 show("hoy");
 setInterval(()=>{ if(curView==="hoy" && !$("#sheet").classList.contains("on")) R.hoy(); }, 60000);
