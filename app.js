@@ -89,7 +89,6 @@ R.hoy = function(){
       ✅ Abrid la app en los dos móviles con internet: ya queda guardada sin conexión.<br>
       ✅ Descarga el mapa de Londres en Apple Maps (Más → Consejos).<br>
       ✅ Revisa la lista de la maleta (Más).<br>
-      ✅ Reserva del Sky Garden: lunes 21 a las 14:00 (skygarden.london).<br>
       ✅ Pocket «Londres» de 300 € en Revolut.<br>
       ✅ Antes de las 9:30 no paséis la tarjeta en Gatwick: ahorráis £17.</div></div>`;
   } else if(di<0){
