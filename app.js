@@ -86,10 +86,12 @@ R.hoy = function(){
     h += `<div class="card"><div class="mut small">Cuenta atrás para aterrizar</div><div class="big">${hrs>=24? Math.floor(hrs/24)+" d "+(hrs%24)+" h" : hrs+" h"}</div>
       <div class="mut small">Llegada ${esc(CFG.llegada.fecha.split("-").reverse().join("/"))} a las ${esc(CFG.llegada.hora)} (hora de Londres) · ${esc(AEROPUERTOS[CFG.llegada.aeropuerto]?.nombre||"")}</div></div>
       <div class="card"><h3>Antes de salir de casa</h3><div class="small">
-      ✅ Abre esta app con internet una vez: ya queda guardada sin conexión.<br>
+      ✅ Abrid la app en los dos móviles con internet: ya queda guardada sin conexión.<br>
       ✅ Descarga el mapa de Londres en Apple Maps (Más → Consejos).<br>
       ✅ Revisa la lista de la maleta (Más).<br>
-      ✅ Pon tus vuelos, hotel y presupuesto en Más → Ajustes.</div></div>`;
+      ✅ Reserva del Sky Garden: lunes 21 a las 14:00 (skygarden.london).<br>
+      ✅ Pocket «Londres» de 300 € en Revolut.<br>
+      ✅ Antes de las 9:30 no paséis la tarjeta en Gatwick: ahorráis £17.</div></div>`;
   } else if(di<0){
     h += `<div class="card"><h2>¡Viaje terminado!</h2><div class="mut">Gastaste ${fmtGBP(spent)} (${fmtEUR(spent*rate())}) de ${fmtGBP(tot)}.</div></div>`;
   }
